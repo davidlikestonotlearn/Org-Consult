@@ -1,12 +1,12 @@
 ﻿# AI Agent Orchestration Engine — Development Roadmap
 
 **MVP:** AI Consulting Analyst  
-**Status:** Phase 1 COMPLETE; Phases 2–6 NOT STARTED  
+**Status:** Phases 1–2 COMPLETE; Phases 3–6 NOT STARTED  
 **Planning review:** 2026-12-14
 
 The product turns one supported sales CSV into a consulting report. Its core features are a reusable DAG scheduler, concurrent agents, restricted Docker tools, and three real AI roles. PROJECT_OVERVIEW.md defines the architecture and complete input contract.
 
-Phase 1 was explicitly approved, implemented, tested, and independently reviewed. Phase 2 requires separate approval before implementation begins. Verified results are recorded in PROGRESS.md.
+Phases 1 and 2 were explicitly approved, implemented, tested, and independently reviewed. Phase 3 requires separate approval before implementation begins. Verified results are recorded in PROGRESS.md.
 
 ## Phase 1 — Project Foundation
 
@@ -30,13 +30,13 @@ Phase 1 was explicitly approved, implemented, tested, and independently reviewed
 
 ## Phase 2 — DAG Orchestration Engine
 
-**Status:** NOT STARTED
+**Status:** COMPLETE — 2026-12-14
 
 ### Tasks
-- [ ] Implement named tasks, dependency IDs, topological validation, and concurrent scheduling with asyncio.
-- [ ] Add three simulated agents and pass outputs to dependent tasks.
-- [ ] Add run/task states, local event logs, and status/log endpoints.
-- [ ] Write and run scheduler and API tests.
+- [x] Implement named tasks, dependency IDs, topological validation, and concurrent scheduling with asyncio.
+- [x] Add three simulated agents and pass outputs to dependent tasks.
+- [x] Add run/task states, local event logs, and status/log endpoints.
+- [x] Write and run scheduler and API tests.
 
 ### Acceptance criteria
 - Valid input to `POST /runs` now returns HTTP 202 with a run ID and starts a simulated workflow, replacing Phase 1's validation-only response.

@@ -4,7 +4,7 @@
 **Version:** 1.1  
 **Project Type:** AI Infrastructure / Backend Software Engineering  
 **Development Approach:** Codex-assisted, with an emphasis on understanding architecture and technical decisions  
-**Status:** Phase 1 complete and verified; Phase 2 not started and awaiting approval
+**Status:** Phases 1–2 complete and verified; Phase 3 not started and awaiting approval
 
 ### Plan at a glance
 
@@ -422,6 +422,8 @@ The in-memory registry is lost on restart. Previous artifacts remain on disk unt
 - Agent execution statuses.
 
 Initially, we will use simulated agents to test the orchestration logic without spending money on AI API calls.
+
+**Verified Phase 2 implementation:** `app/scheduler.py` validates and schedules generic task definitions; `app/workflows.py` supplies the three simulated roles; `app/runs.py` owns single-run admission, status, and local JSONL events. Uploads return HTTP 202 with a run ID, and status/log endpoints expose progress. A completed Phase 2 run is explicitly simulated and produces no real analysis, chart, report, or download package.
 
 **Success condition:** Two independent simulated agents run concurrently, and a dependent third agent starts only after both finish.
 
