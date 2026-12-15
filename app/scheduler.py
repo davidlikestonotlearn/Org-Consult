@@ -45,6 +45,16 @@ class InvalidOutput(ValueError):
     """A task did not return a bounded JSON object."""
 
 
+class TaskFailure(Exception):
+    """A task may provide a safe fixed error code without exposing its exception."""
+
+    def __init__(self, code: str) -> None:
+        if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", code) is None:
+            raise ValueError("Task error codes must be short identifiers.")
+        self.code = code
+        super().__init__(code)
+
+
 class Scheduler:
     def __init__(self, tasks: Sequence[TaskSpec]) -> None:
         self.tasks = tuple(tasks)
@@ -142,6 +152,9 @@ class Scheduler:
             except InvalidOutput:
                 result.status = "failed"
                 result.error_code = "invalid_output"
+            except TaskFailure as error:
+                result.status = "failed"
+                result.error_code = error.code
             except Exception:
                 result.status = "failed"
                 result.error_code = "task_failed"

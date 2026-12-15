@@ -1,8 +1,8 @@
 ﻿# Project Progress
 
 **Last updated:** 2026-12-14  
-**Current stage:** Phases 1–2 complete and verified  
-**Authorization:** Phase 2 implementation explicitly approved. Phase 3 awaits separate approval.
+**Current stage:** Phases 1–3 complete and verified  
+**Authorization:** Phase 3 explicitly approved, including enabling Docker Desktop integration for Ubuntu. Phase 4 awaits separate approval.
 
 ## Completed Planning Work
 
@@ -37,13 +37,27 @@
 - Updated package metadata to version 0.2.0 and refreshed its editable installation. No new runtime or test dependencies were added. README now explains the Phase 2 API and how to restart a previously running Phase 1 server.
 - No Docker tools, real metrics/charts, Gemini calls, report generation, download endpoint, queue, database, or user-facing cancellation were implemented. These remain in later phases or deferred scope.
 
+## Phase 3 Implementation
+
+- Added `Dockerfile`, `requirements-tools.txt`, and a restrictive `.dockerignore` for the local `org-consult-tools:phase3` image. Only approved tool source and image requirements enter the build context. Pandas/Matplotlib run inside the image; the host adds only the Docker SDK dependency.
+- Added `tools/aggregate.py` and `tools/worker.py`: shared deterministic metrics, exact integer-cent revenue, Python-integer unit totals, tied best/worst categories, and three PNG charts. NA-like/whitespace/multiline labels, extreme supported dates, missing months, and duplicate records retain their documented meaning. Float conversion is only for chart pixel positions.
+- Added `app/docker_engine.py`: fixed approved tools execute in separate non-root containers with CPU/memory/network/filesystem restrictions, bounded logs/scratch space, safe error codes, and per-tool audits. Cancellation signals the blocking worker and waits for its actual kill/removal attempt, including repeated cancellation. Cleanup errors take precedence over timeouts.
+- Default workflow now writes a canonical CSV under the generated run directory and concurrently runs real Analyst/Visualizer tools. Writer checks that both computed metrics objects agree, then returns an explicitly simulated placeholder. The scheduler stays generic; `TaskFailure` carries safe tool error codes without embedding Docker/business logic in it.
+- API metadata identifies real tools with `execution_mode: docker_tools` and `simulated: false`, while `ai_enabled: false`, `writer_simulated: true`, and `report_ready: false` keep later-phase boundaries explicit. Injected simulated workflows remain available for isolated unit tests.
+- Per-run files include `input/sales.csv`, `analyst/metrics.json`, `visualizer/metrics.json`, three files under `visualizer/charts/`, tool `audit.json` files, and `logs.jsonl`. Containers receive only their generated input and assigned output directories, never API keys, the Docker socket, or unrelated runs.
+- Initial restrictions were retained and verified: 0.5 CPU, 256 MiB RAM with no extra swap, 30-second tool deadline, UID/GID 10001, no network, read-only root/input, dedicated output, 16 MiB tmpfs, 64-PID limit, dropped capabilities, and no privilege escalation. Outer DAG deadlines leave Docker/cleanup headroom.
+- Docker Desktop was initially stopped and Ubuntu integration disabled. Started the existing installation, then enabled only Ubuntu integration after the owner explicitly approved that persistent Docker-control access. Original settings are backed up inside ignored `.venv`. No unauthenticated TCP socket or alternate control proxy was introduced.
+- Developer and independent Reviewer addressed literal chart labels by disabling Matplotlib math parsing. A subsequent live run found Windows-backed `chmod` incompatibility missed by Linux temporary-directory tests; chart directories now use a temporary creation umask instead. Added a real-container regression on the actual project-backed `runs/` filesystem, including contained artifact cleanup.
+- Added engine, workflow, and actual-Docker test files. Real-container prerequisites fail rather than silently skip. README documents image building, Ubuntu access, local artifact inspection, failure codes, full/unit-only testing, and restarting the previous server. Package version is 0.3.0.
+- No Gemini calls, AI interpretations, report rendering, ZIP packaging, image-serving/download endpoint, queue, database, or next-phase feature was added.
+
 ## Phase Status
 
 | Phase | Status |
 |---|---|
 | 1 — Project Foundation | COMPLETE |
 | 2 — DAG Orchestration Engine | COMPLETE |
-| 3 — Docker Tools and Execution Engine | NOT STARTED |
+| 3 — Docker Tools and Execution Engine | COMPLETE |
 | 4 — AI Agent Integration | NOT STARTED |
 | 5 — Consulting Report and Download | NOT STARTED |
 | 6 — Final Verification and Documentation | NOT STARTED |
@@ -89,23 +103,49 @@ Executed on 2026-12-14 in the same Ubuntu WSL2 environment with Python 3.12.3. T
 
 The real HTTP smoke test used a separate localhost server on port 8765, leaving the user's port 8000 server untouched. The verification server was stopped afterward. Logs from the synthetic smoke run remain in the ignored `runs/` directory.
 
+## Phase 3 Verification
+
+Executed on 2026-12-14 with Ubuntu WSL2/Python 3.12.3, Docker Desktop 4.98.0, Docker Engine 29.9.2, and Docker SDK 7.2.0. The image build installed Pandas 3.1.2, Matplotlib 3.11.2, and NumPy 2.5.5.
+
+| Check | Actual result |
+|---|---|
+| Baseline Phase 2 suite before changes | 120 passed in 14.65s |
+| Preliminary unit/regression group | 132 passed, 8 Docker tests deselected, in 14.40s; later regressions included in full suite |
+| Initial full Docker/regression suite | 144 passed in 53.48s; subsequent live check exposed Windows-specific chart failure |
+| Final full suite after portability fix and new regression | **145 passed in 79.61s**, including all **9 real Docker tests**, with no skips or warnings |
+| Real resource/restriction probes | Non-root, CPU/memory/no-swap settings, read-only input/root, bounded scratch, network denial, and absent API-key/socket verified |
+| Real failure lifecycle tests | Timeout, controlled exit, OOM termination, cancellation, and container removal verified |
+| Mocked lifecycle edge cases | Repeated cancellation waits for worker cleanup; cleanup failure takes precedence over timeout |
+| Sample metrics from both tools | Exact matching values: 685150 revenue cents, 28 units, expected monthly/product/region totals |
+| Project-backed chart regression | All three PNGs generated and the test's contained temporary artifact directory removed |
+| Final independent review | Directory-permission fix, literal-label fix, lifecycle, calculations, isolation, and tests passed review |
+| `.venv/bin/python -m pip check` | No broken requirements found |
+| Live HTTP upload and capacity | HTTP 202 for sample; HTTP 409 for competing submission |
+| Live project-directory result | `completed`; all 3 PNGs readable at 900×500; exact metrics; simulated Writer; no report/download |
+| Actual container timestamps | Analyst and Visualizer container execution intervals overlapped |
+| Cleanup and logs | Both container IDs absent afterward; zero managed containers left; cached events exactly matched disk JSONL |
+| Unknown IDs / docs / deferred download | Unknown status ID 404; `/docs` 200; download endpoint remains 404 |
+
+The successful live run is `runs/3863c00f-fcca-4e80-bb4e-32d29a8bf5a2/`. Its monthly chart was also visually inspected. The separate verification server used localhost port 8765 and was stopped afterward; the user's port 8000 server was left untouched. Docker Desktop remains available for normal Phase 3 use. Earlier failed/debug sample artifacts remain in ignored `runs/` as diagnostic evidence.
+
 ## Known Limits
 
 - The 5 MiB rule limits accepted CSV contents. FastAPI parses multipart uploads before endpoint validation and may spool a larger upload to temporary disk. A hard HTTP-ingestion/temp-disk cap is not implemented; this service is local-only. This review finding is documented in README and the overview.
 - Currency consistency is a user assumption because the CSV has no currency column.
-- Phase 2 runs simulations only. A `completed` run does not contain actual analysis, charts, AI findings, or a report package. There are no unresolved blocking Phase 2 issues.
+- Phase 3 produces real calculated metrics and PNG charts. Writer remains simulated; there are no AI findings, consulting report, ZIP, or download endpoint. There are no unresolved blocking Phase 3 issues.
+- Canonical validated inputs are now retained in the generated, Git-ignored run directory for Docker tools, alongside metrics/charts/audits/logs. They remain until manually deleted. Containers mount only that input read-only and their own output directory read-write.
 - Run metadata is in memory and disappears on restart; log files remain until manually deleted but are not rediscovered by the API. Only one process with one worker is supported, and no waiting queue or user cancellation endpoint is provided.
 
 ## Next Authorized Boundary
 
-Stop after Phase 2. Wait for explicit approval before Phase 3. The current API starts a simulated workflow and exposes status/logs. Docker tools, real analysis, AI calls, reports, and download delivery have not been started.
+Stop after Phase 3. Wait for explicit approval before Phase 4. Writer remains simulated. No AI calls, consulting report rendering, ZIP packaging, or download endpoint have been implemented.
 
-WSL2/Python execution was verified for Phase 1. Verify Docker connectivity before Phase 3. Before real AI calls in Phase 4, verify current Gemini free-tier/model eligibility and confirm the configured account/project has no linked paid billing. Do not enable paid access as a fallback.
+WSL2/Python and the Ubuntu Docker connection are verified. Before real AI calls in Phase 4, verify current Gemini free-tier/model eligibility and confirm the configured account/project has no linked paid billing. Do not enable paid access as a fallback.
 
 ## Version Control
 
 - After Phase 1 verification, the user explicitly authorized connecting the project to GitHub, committing, and pushing.
 - Initialized the local repository on `main` and configured `origin` as `https://github.com/davidlikestonotlearn/Org-Consult.git`.
 - The Phase 1 source, tests, sample data, and project documentation are the initial commit contents. Virtual environments, caches, generated package metadata, and local environment files are excluded by `.gitignore`.
-- Publishing this milestone does not authorize Phase 2 implementation.
+- Publishing a milestone does not authorize the next development phase. Phase 1 and Phase 2 were published as separately requested; the current implementation boundary remains Phase 3.
 

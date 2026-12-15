@@ -1,12 +1,12 @@
 ﻿# AI Agent Orchestration Engine — Development Roadmap
 
 **MVP:** AI Consulting Analyst  
-**Status:** Phases 1–2 COMPLETE; Phases 3–6 NOT STARTED  
+**Status:** Phases 1–3 COMPLETE; Phases 4–6 NOT STARTED  
 **Planning review:** 2026-12-14
 
 The product turns one supported sales CSV into a consulting report. Its core features are a reusable DAG scheduler, concurrent agents, restricted Docker tools, and three real AI roles. PROJECT_OVERVIEW.md defines the architecture and complete input contract.
 
-Phases 1 and 2 were explicitly approved, implemented, tested, and independently reviewed. Phase 3 requires separate approval before implementation begins. Verified results are recorded in PROGRESS.md.
+Phases 1–3 were explicitly approved, implemented, tested, and independently reviewed. Phase 4 requires separate approval before implementation begins. Verified results are recorded in PROGRESS.md.
 
 ## Phase 1 — Project Foundation
 
@@ -54,13 +54,13 @@ Phases 1 and 2 were explicitly approved, implemented, tested, and independently 
 
 ## Phase 3 — Docker Tools and Execution Engine
 
-**Status:** NOT STARTED
+**Status:** COMPLETE — 2026-12-14
 
 ### Tasks
-- [ ] Build a Python tool image with Pandas and Matplotlib.
-- [ ] Implement deterministic metrics and the three required PNG charts, sharing calculation code.
-- [ ] Run analysis and visualization in separate temporary containers without blocking API polling.
-- [ ] Add restrictions, output/error collection, timeouts, cleanup, and real Docker integration tests.
+- [x] Build a Python tool image with Pandas and Matplotlib.
+- [x] Implement deterministic metrics and the three required PNG charts, sharing calculation code.
+- [x] Run analysis and visualization in separate temporary containers without blocking API polling.
+- [x] Add restrictions, output/error collection, timeouts, cleanup, and real Docker integration tests.
 
 ### Acceptance criteria
 - A known fixture produces exact total/monthly/product/region metrics and valid, nonempty PNGs for monthly, product, and region revenue.
@@ -72,6 +72,7 @@ Phases 1 and 2 were explicitly approved, implemented, tested, and independently 
 - CPU/memory settings are inspected; an intentionally memory-exceeding fixture demonstrates enforcement and useful failure evidence without crashing the backend.
 - Captured errors are understandable and status polling remains responsive.
 - All Phase 3 tests pass against actual Docker. Missing Docker is an unmet prerequisite, not a successful isolation check.
+- Chart generation and artifact cleanup also pass on the project's actual Windows-backed filesystem, not only WSL Linux temporary directories. Category labels are rendered literally, including dollar signs.
 
 **Learning:** Processes, Docker, filesystems, resource limits, and deterministic tools.
 

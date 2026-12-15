@@ -4,7 +4,7 @@
 **Version:** 1.1  
 **Project Type:** AI Infrastructure / Backend Software Engineering  
 **Development Approach:** Codex-assisted, with an emphasis on understanding architecture and technical decisions  
-**Status:** Phases 1–2 complete and verified; Phase 3 not started and awaiting approval
+**Status:** Phases 1–3 complete and verified; Phase 4 not started and awaiting approval
 
 ### Plan at a glance
 
@@ -439,6 +439,8 @@ Initially, we will use simulated agents to test the orchestration logic without 
 - Output and error collection.
 
 **Success condition:** Real metrics and charts are produced in separate restricted containers, expected values match the sample dataset, and runaway executions are terminated and cleaned up.
+
+**Verified Phase 3 implementation:** The default workflow now runs fixed Pandas/Matplotlib tools from `org-consult-tools:phase3` in separate restricted containers. A canonical validated input is retained under `runs/<run_id>/input/`; metrics, three PNGs, per-tool audits, and logs remain local. Status identifies `execution_mode: docker_tools`, `ai_enabled: false`, and `writer_simulated: true`. Writer only checks agreement between tool results; AI interpretation, report rendering, ZIP packaging, and downloads remain later phases. Actual Docker tests cover resource enforcement, filesystem/network restrictions, failure cleanup, and both Linux and Windows-backed project directories.
 
 ### Phase 4 — Real AI Agents
 

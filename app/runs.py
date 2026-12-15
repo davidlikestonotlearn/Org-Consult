@@ -9,8 +9,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.scheduler import Scheduler, TaskResult, TaskSpec
+from app.docker_engine import DockerExecutionEngine
 from app.validation import SalesRow
-from app.workflows import simulated_sales_workflow
+from app.workflows import docker_sales_workflow, materialize_input
 
 WorkflowFactory = Callable[[list[SalesRow]], Sequence[TaskSpec]]
 
@@ -23,6 +24,7 @@ class RunBusy(Exception):
 class RunRecord:
     run_id: str
     row_count: int
+    execution_mode: str = "simulated"
     status: str = "pending"
     tasks: dict[str, TaskResult] = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)
@@ -39,9 +41,13 @@ def append_event(path: Path, event: dict) -> None:
 
 
 class RunManager:
-    def __init__(self, log_root: Path, workflow_factory: WorkflowFactory = simulated_sales_workflow) -> None:
+    def __init__(
+        self, log_root: Path, workflow_factory: WorkflowFactory | None = None,
+        docker_engine: DockerExecutionEngine | None = None,
+    ) -> None:
         self.log_root = Path(log_root)
         self.workflow_factory = workflow_factory
+        self.docker_engine = docker_engine or DockerExecutionEngine()
         self.records: dict[str, RunRecord] = {}
         self.active_run_id: str | None = None
         self.closing = False
@@ -49,16 +55,23 @@ class RunManager:
     async def submit(self, rows: list[SalesRow]) -> RunRecord:
         if self.closing or self.active_run_id is not None:
             raise RunBusy
-        scheduler = Scheduler(self.workflow_factory(rows))
+        run_id = str(uuid4())
+        use_docker = self.workflow_factory is None
+        tasks = (
+            docker_sales_workflow(self.log_root / run_id, self.docker_engine)
+            if use_docker else self.workflow_factory(rows)
+        )
+        scheduler = Scheduler(tasks)
         record = RunRecord(
-            run_id=str(uuid4()),
+            run_id=run_id,
             row_count=len(rows),
+            execution_mode="docker_tools" if use_docker else "simulated",
             tasks={task_id: TaskResult() for task_id in scheduler.order},
         )
         # No await separates checking capacity and reserving it on this event loop.
         self.active_run_id = record.run_id
         self.records[record.run_id] = record
-        record.background = asyncio.create_task(self._execute(record, scheduler))
+        record.background = asyncio.create_task(self._execute(record, scheduler, rows if use_docker else None))
         return record
 
     async def _emit(
@@ -90,7 +103,7 @@ class RunManager:
                         "error_code": "logging_failed",
                     })
 
-    async def _execute(self, record: RunRecord, scheduler: Scheduler) -> None:
+    async def _execute(self, record: RunRecord, scheduler: Scheduler, rows: list[SalesRow] | None = None) -> None:
         async def task_changed(task_id: str, result: TaskResult) -> None:
             record.tasks[task_id] = result
             await self._emit(record, "task_state", result.status, task_id, result.error_code)
@@ -106,6 +119,9 @@ class RunManager:
             else:
                 record.status = "running"
                 await self._emit(record, "run_state", "running")
+                if rows is not None:
+                    await asyncio.to_thread(materialize_input, rows, self.log_root / record.run_id)
+                    rows = None
                 result = await scheduler.run(task_changed)
                 record.tasks = result.tasks
                 final_status = "failed" if record.log_failed else result.status
@@ -139,7 +155,11 @@ class RunManager:
             "run_id": record.run_id,
             "status": record.status,
             "row_count": record.row_count,
-            "simulated": True,
+            "simulated": record.execution_mode == "simulated",
+            "execution_mode": record.execution_mode,
+            "ai_enabled": False,
+            "writer_simulated": True,
+            "report_ready": False,
             "error_code": record.error_code,
             "agents": {
                 task_id: {"status": result.status, "output": result.output, "error_code": result.error_code}

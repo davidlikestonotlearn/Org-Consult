@@ -1,4 +1,4 @@
-"""Phase 2 API: validate an upload and start the simulated consulting DAG."""
+"""Phase 3 API: validate an upload and run restricted Docker analysis tools."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -9,24 +9,29 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.runs import RunBusy, RunManager, WorkflowFactory
+from app.docker_engine import DockerExecutionEngine
 from app.scheduler import InvalidGraph
 from app.validation import MAX_FILE_BYTES, SalesValidationError, validate_sales_csv
-from app.workflows import simulated_sales_workflow
 
 
 class AcceptedRun(BaseModel):
     run_id: str
     status: Literal["pending"] = "pending"
     row_count: int
-    simulated: Literal[True] = True
+    simulated: bool
+    execution_mode: Literal["simulated", "docker_tools"]
+    ai_enabled: Literal[False] = False
+    writer_simulated: Literal[True] = True
+    report_ready: Literal[False] = False
     status_url: str
     logs_url: str
 
 
 def create_app(
-    *, log_root: Path = Path("runs"), workflow_factory: WorkflowFactory = simulated_sales_workflow
+    *, log_root: Path = Path("runs"), workflow_factory: WorkflowFactory | None = None,
+    docker_engine: DockerExecutionEngine | None = None,
 ) -> FastAPI:
-    manager = RunManager(log_root, workflow_factory)
+    manager = RunManager(log_root, workflow_factory, docker_engine)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -37,15 +42,15 @@ def create_app(
 
     application = FastAPI(
         title="AI Consulting Analyst",
-        description="Phase 2: a concurrent DAG with simulated agents. No AI, charts, or reports yet.",
-        version="0.2.0",
+        description="Phase 3: real Docker analysis and chart tools; Writer is simulated. No AI or report package yet.",
+        version="0.3.0",
         lifespan=lifespan,
     )
     application.state.run_manager = manager
 
     @application.post("/runs", response_model=AcceptedRun, status_code=202)
     async def start_run(file: Annotated[UploadFile, File(description="UTF-8 sales CSV")]) -> AcceptedRun:
-        """Validate a CSV and admit one simulated workflow; no waiting queue."""
+        """Validate a CSV and admit one workflow; no waiting queue."""
         try:
             content = await file.read(MAX_FILE_BYTES + 1)
             rows = await asyncio.to_thread(validate_sales_csv, content)
@@ -67,6 +72,8 @@ def create_app(
         return AcceptedRun(
             run_id=record.run_id,
             row_count=record.row_count,
+            simulated=record.execution_mode == "simulated",
+            execution_mode=record.execution_mode,
             status_url=f"/runs/{record.run_id}",
             logs_url=f"/runs/{record.run_id}/logs",
         )
